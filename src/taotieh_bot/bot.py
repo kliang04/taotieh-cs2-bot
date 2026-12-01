@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 import discord
-from discord import app_commands
 from discord.ext import commands
 
 from taotieh_bot.config import Settings
@@ -35,6 +34,7 @@ class TaotiehBot(commands.Bot):
         )
         self.settings = settings
         self.db = Database(settings.database_path)
+        self._initial_sync_done = False
 
     async def setup_hook(self) -> None:
         await self.db.init_schema()
@@ -50,17 +50,19 @@ class TaotiehBot(commands.Bot):
         self._register_utility_commands()
 
         if self.settings.guild_id:
-            guild_obj = discord.Object(id=self.settings.guild_id)
-            self.tree.copy_global_to(guild=guild_obj)
-            synced = await self.tree.sync(guild=guild_obj)
+            await self._sync_to_guild(discord.Object(id=self.settings.guild_id))
+
+    async def _sync_to_guild(self, guild: discord.abc.Snowflake) -> None:
+        try:
+            self.tree.copy_global_to(guild=guild)
+            synced = await self.tree.sync(guild=guild)
             logger.info(
-                "Synced %d slash commands instantaneously to guild %d",
+                "Synced %d slash commands instantaneously to guild %s",
                 len(synced),
-                self.settings.guild_id,
+                guild.id,
             )
-        else:
-            synced = await self.tree.sync()
-            logger.info("Synced %d global slash commands", len(synced))
+        except discord.HTTPException as exc:
+            logger.warning("Failed to sync commands to guild %s: %s", guild.id, exc)
 
     def _register_utility_commands(self) -> None:
         @self.tree.command(name="help", description="查看饕餮 CS2 俱乐部管理 Bot 的全部指令指南")
@@ -113,6 +115,19 @@ class TaotiehBot(commands.Bot):
     async def on_ready(self) -> None:
         assert self.user is not None
         logger.info("Logged in as %s (ID: %d)", self.user, self.user.id)
+
+        # Auto-sync instantaneously to all joined servers when DISCORD_GUILD_ID is unset
+        if not self._initial_sync_done:
+            self._initial_sync_done = True
+            if self.settings.guild_id is None:
+                for guild in self.guilds:
+                    await self._sync_to_guild(guild)
+
         await self.change_presence(
             activity=discord.Game(name="Counter-Strike 2 · /help")
         )
+
+    async def on_guild_join(self, guild: discord.Guild) -> None:
+        logger.info("Joined guild: %s (ID: %d)", guild.name, guild.id)
+        if self.settings.guild_id is None or self.settings.guild_id == guild.id:
+            await self._sync_to_guild(guild)
