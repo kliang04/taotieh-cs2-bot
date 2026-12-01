@@ -1,0 +1,33 @@
+# Byte-compiled / cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Secrets & environment variables
+.env
+.env.*
+!.env.example
+
+# Club runtime database & private data (prevent roster/scrim leaks)
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Logs & OS artifacts
+logs/
+*.log
+.DS_Store
+Thumbs.db

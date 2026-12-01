@@ -1,0 +1,9 @@
+services:
+  taotieh-bot:
+    build: .
+    container_name: taotieh-cs2-bot
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
